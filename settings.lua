@@ -16,9 +16,10 @@ MNNPSetup:SetScript("OnEvent", function(self, event, ...)
             ["name"] = "MidnightNameplates",
             ["icon"] = MidnightNameplates:GetAddonIcon(),
             ["dbtab"] = MNNP,
-            ["vTT"] = {{format("|T%s:16:16:0:0|t MidnightNameplates", MidnightNameplates:GetAddonIcon()),"v" .. MidnightNameplates:GetVersion()}, {MidnightNameplates:Trans("LID_LEFTCLICK"), MidnightNameplates:Trans("LID_OPENSETTINGS")}, {MidnightNameplates:Trans("LID_RIGHTCLICK"), MidnightNameplates:Trans("LID_HIDEMINIMAPBUTTON")}},
+            ["vTT"] = {{format("|T%s:16:16:0:0|t MidnightNameplates", MidnightNameplates:GetAddonIcon()),"v" .. MidnightNameplates:GetVersion()}, {MidnightNameplates:Trans("LID_LEFTCLICK"), MidnightNameplates:Trans("LID_OPENSETTINGS")}, {MidnightNameplates:Trans("LID_RIGHTCLICK"), MidnightNameplates:Trans("LID_OPENSETTINGS")}, {MidnightNameplates:Trans("LID_SHIFTRIGHTCLICK"), MidnightNameplates:Trans("LID_HIDEMINIMAPBUTTON")}},
             ["funcL"] = function() MidnightNameplates:ToggleSettings() end,
-            ["funcR"] = function()
+            ["funcR"] = function() MidnightNameplates:ToggleSettings() end,
+            ["funcSR"] = function()
                 MidnightNameplates:SV(MNNP, "SHOWMINIMAPBUTTON", false)
                 MidnightNameplates:HideMMBtn("MidnightNameplates")
                 MidnightNameplates:MSG("Minimap Button is now hidden.")
