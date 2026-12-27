@@ -136,6 +136,7 @@ function MidnightNameplates:InitSettings()
 
     mn_settings:SuspendLayout()
     mn_settings:AddSearch()
+    mn_settings:AddDiscordFooter("https://discord.gg/QXqHq4GpJX")
     AddCategory("GENERAL")
     AddCheckbox("SHOWMINIMAPBUTTON", MidnightNameplates:GetWoWBuild() ~= "RETAIL", function(value)
         if value then
