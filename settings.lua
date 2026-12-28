@@ -1,10 +1,32 @@
 local _, MidnightNameplates = ...
 local mn_settings = nil
-local DEFAULT_WIDTH = 520
+local whatsNew = nil
+local whatsNewPending = false
+local DEFAULT_WIDTH = 660
 local DEFAULT_HEIGHT = 520
+local MIN_WIDTH = 560
+local MIN_HEIGHT = 300
+
+local function TryShowWhatsNew()
+    if whatsNew == nil then return end
+    if InCombatLockdown and MidnightNameplates:CanAccessValue(InCombatLockdown()) and InCombatLockdown() == true then
+        whatsNewPending = true
+        return
+    end
+
+    whatsNewPending = false
+    whatsNew:ShowIfNew()
+end
+
 local MNNPSetup = CreateFrame("FRAME", "MNNPSetup")
 MidnightNameplates:RegisterEvent(MNNPSetup, "PLAYER_LOGIN")
+MNNPSetup:RegisterEvent("PLAYER_REGEN_ENABLED")
 MNNPSetup:SetScript("OnEvent", function(self, event, ...)
+    if event == "PLAYER_REGEN_ENABLED" then
+        if whatsNewPending then TryShowWhatsNew() end
+        return
+    end
+
     if event == "PLAYER_LOGIN" then
         MNNP = MNNP or {}
         MidnightNameplates:SetVersion()
@@ -24,10 +46,12 @@ MNNPSetup:SetScript("OnEvent", function(self, event, ...)
                 MidnightNameplates:HideMMBtn("MidnightNameplates")
                 MidnightNameplates:MSG("Minimap Button is now hidden.")
             end,
+            ["addoncompEnabled"] = MidnightNameplates:GV(MNNP, "ADDONCOMPARTMENT", true),
             ["dbkey"] = "SHOWMINIMAPBUTTON"
         })
 
         MidnightNameplates:InitSettings()
+        C_Timer.After(2, TryShowWhatsNew)
     end
 end)
 
@@ -70,12 +94,14 @@ local function UpdateNames()
     ForEachPlate(function(plate, unit) MidnightNameplates:SetName(plate, unit) end)
 end
 
-local function AddCategory(key, level)
+local function AddCategory(key, level, navIcon, navSection)
     mn_settings:AddCategory({
         ["label"] = "LID_" .. key,
         ["key"] = key,
         ["search"] = key,
-        ["level"] = level
+        ["level"] = level,
+        ["navIcon"] = navIcon,
+        ["navSection"] = navSection
     })
 end
 
@@ -118,35 +144,49 @@ function MidnightNameplates:InitSettings()
     if MNNP["POWERBAR"] == nil then MNNP["POWERBAR"] = true end
     if MNNP["CASTBAR"] == nil then MNNP["CASTBAR"] = true end
     if MNNP["MAXDEBUFFS"] == nil then MNNP["MAXDEBUFFS"] = 5 end
+    MidnightNameplates:InitLanguage({
+        ["getDB"] = function() return MNNP end
+    })
+    local design = MidnightNameplates:InitAddonDesign({
+        ["getDB"] = function() return MNNP end
+    })
+    local title = format("|T%s:16:16:0:0|t MidnightNameplates v%s", MidnightNameplates:GetAddonIcon(), MidnightNameplates:GetVersion())
     mn_settings = MidnightNameplates:CreateUIWindow({
         ["name"] = "MidnightNameplatesSettings",
         ["pTab"] = {"CENTER"},
-        ["width"] = MidnightNameplates:GV(MNNP, "WINDOWWIDTH", DEFAULT_WIDTH),
-        ["height"] = MidnightNameplates:GV(MNNP, "WINDOWHEIGHT", DEFAULT_HEIGHT),
-        ["minWidth"] = 360,
-        ["minHeight"] = 240,
+        ["width"] = math.max(MIN_WIDTH, MidnightNameplates:GV(MNNP, "WINDOWWIDTH", DEFAULT_WIDTH)),
+        ["height"] = math.max(MIN_HEIGHT, MidnightNameplates:GV(MNNP, "WINDOWHEIGHT", DEFAULT_HEIGHT)),
+        ["minWidth"] = MIN_WIDTH,
+        ["minHeight"] = MIN_HEIGHT,
+        ["navigation"] = "pages",
+        ["navWidth"] = 192,
+        ["design"] = design,
         ["onResize"] = function(width, height)
             MidnightNameplates:SV(MNNP, "WINDOWWIDTH", width)
             MidnightNameplates:SV(MNNP, "WINDOWHEIGHT", height)
         end,
         ["getCollapsed"] = function(key) return GetCollapsed(key) end,
         ["setCollapsed"] = function(key, collapsed) SetCollapsed(key, collapsed) end,
-        ["title"] = format("|T%s:16:16:0:0|t MidnightNameplates v%s", MidnightNameplates:GetAddonIcon(), MidnightNameplates:GetVersion())
+        ["title"] = title
     })
+
+    MNNP["WHATSNEW"] = MNNP["WHATSNEW"] or {}
+    if MidnightNameplates.CreateUIWhatsNew then
+        whatsNew = MidnightNameplates:CreateUIWhatsNew({
+            ["name"] = "MidnightNameplatesWhatsNew",
+            ["title"] = title,
+            ["db"] = MNNP["WHATSNEW"],
+            ["since"] = "2026-12-28",
+            ["getSettings"] = function() return mn_settings end
+        })
+        MidnightNameplates.WhatsNew = whatsNew
+    end
 
     mn_settings:SuspendLayout()
     mn_settings:AddSearch()
     mn_settings:AddDiscordFooter("https://discord.gg/QXqHq4GpJX")
-    AddCategory("GENERAL")
-    AddCheckbox("SHOWMINIMAPBUTTON", MidnightNameplates:GetWoWBuild() ~= "RETAIL", function(value)
-        if value then
-            MidnightNameplates:ShowMMBtn("MidnightNameplates")
-        else
-            MidnightNameplates:HideMMBtn("MidnightNameplates")
-        end
-    end)
 
-    AddCategory("NAMEPLATE")
+    AddCategory("NAMEPLATE", 1, "Interface\\Icons\\Ability_Hunter_SniperShot", "LID_NAV_FRAMES")
     AddCategory("SIZE", 2)
     AddSlider("BARWIDTH", 140, 80, 240, 10, 0, function(value)
         for _, bar in ipairs(MidnightNameplates:WidthBars()) do
@@ -171,7 +211,7 @@ function MidnightNameplates:InitSettings()
     AddCheckbox("SHOWLEVEL", true, function() UpdateNames() end)
     AddCategory("TARGET", 2)
     AddCheckbox("TARGETARROWS", false, function() ForEachPlate(function(plate) MidnightNameplates:UpdateArrows(plate) end) end)
-    AddCategory("BARS")
+    AddCategory("BARS", 1, "Interface\\Icons\\Spell_Holy_SealOfSacrifice", "LID_NAV_BARS")
     AddCheckbox("POWERBAR", true, function(value)
         ForEachPlate(function(plate, unit)
             if value then
@@ -193,7 +233,22 @@ function MidnightNameplates:InitSettings()
         end)
     end)
 
-    AddCategory("AURAS")
+    AddCategory("AURAS", 1, "Interface\\Icons\\Spell_Holy_WordFortitude", "LID_NAV_DISPLAY")
     AddSlider("MAXDEBUFFS", 5, 1, 9, 1, 0, function() ForEachPlate(function(plate, unit) if unit then MidnightNameplates:UpdateDebuffs(plate, unit) end end) end)
+
+    AddCategory("GENERAL", 1, "Interface\\Icons\\Trade_Engineering", "LID_NAV_ADDON")
+    mn_settings:AddAddonGeneralSettings({
+        ["getDB"] = function() return MNNP end,
+        ["designAdded"] = "2026-12-28",
+        ["mmBtnName"] = "MidnightNameplates",
+        ["mmBtnKey"] = "SHOWMINIMAPBUTTON",
+        ["mmBtnDefault"] = MidnightNameplates:GetWoWBuild() ~= "RETAIL",
+        ["compAdded"] = "2026-12-28",
+        ["whatsNew"] = whatsNew,
+        ["whatsNewAdded"] = "2026-12-28"
+    })
+
+    if MidnightNameplates.SetUIDesign then MidnightNameplates:SetUIDesign(design) end
+    if mn_settings.ApplyDesign then mn_settings:ApplyDesign() end
     mn_settings:ResumeLayout()
 end
